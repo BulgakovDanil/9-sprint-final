@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"log"
 	"math/rand"
 	"sync"
 	"time"
@@ -14,42 +13,30 @@ const (
 )
 
 // generateRandomElements generates random elements.
-func generateRandomElements(size int) ([]int, error) {
-
-	var wg sync.WaitGroup
-	var mu sync.Mutex
+func generateRandomElements(size int) []int {
 
 	if size <= 0 {
-		return nil, fmt.Errorf("the size must be a positive number")
+		return nil
 	}
 
 	rnd := rand.New(rand.NewSource(time.Now().Unix()))
 	data := make([]int, size)
 
 	for i := 0; i < size; i++ {
-		wg.Add(1)
 
-		go func(index int) {
-			defer wg.Done()
+		num := rnd.Intn(size)
+		data[i] = num
 
-			mu.Lock()
-			defer mu.Unlock()
-
-			num := rnd.Intn(size)
-
-			data[index] = num
-
-		}(i)
 	}
-	wg.Wait()
-	return data, nil
+
+	return data
 }
 
 // maximum returns the maximum number of elements.
-func maximum(data []int) (int, error) {
+func maximum(data []int) int {
 
 	if len(data) == 0 {
-		return 0, fmt.Errorf("an empty slice of data")
+		return 0
 	}
 
 	max := data[0]
@@ -60,21 +47,20 @@ func maximum(data []int) (int, error) {
 		}
 	}
 
-	return max, nil
+	return max
 }
 
 // maxChunks returns the maximum number of elements in a chunks.
-func maxChunks(data []int) (int, error) {
+func maxChunks(data []int) int {
 
 	var wg sync.WaitGroup
-	var mu sync.Mutex
 
 	if len(data) == 0 {
-		return 0, fmt.Errorf("an empty slice of data")
+		return 0
 	}
 
 	size := len(data) / CHUNKS
-	slice := make([]int, CHUNKS)
+	result := make([]int, CHUNKS)
 
 	for i := 0; i < CHUNKS; i++ {
 		start := i * size
@@ -85,59 +71,34 @@ func maxChunks(data []int) (int, error) {
 		}
 
 		wg.Add(1)
-		go func(idx, s, e int) {
+		go func(index int, slice []int) {
 			defer wg.Done()
+			result[index] = maximum(slice)
+		}(i, data[start:end])
 
-			max := data[s]
-			for _, num := range data[s:e] {
-				if num > max {
-					max = num
-				}
-			}
-
-			mu.Lock()
-			slice[idx] = max
-			mu.Unlock()
-
-		}(i, start, end)
 	}
 
 	wg.Wait()
 
-	max := slice[0]
+	max := maximum(result)
 
-	for _, num := range slice {
-		if num > max {
-			max = num
-		}
-	}
-
-	return max, nil
+	return max
 }
 
 func main() {
 	fmt.Printf("Генерируем %d целых чисел\n", SIZE)
-	data, err := generateRandomElements(SIZE)
-	if err != nil {
-		log.Fatal(err)
-	}
+	data := generateRandomElements(SIZE)
 
 	fmt.Println("Ищем максимальное значение в один поток")
 	start := time.Now()
-	max, err := maximum(data)
-	if err != nil {
-		log.Fatal(err)
-	}
+	max := maximum(data)
 	elapsed := time.Since(start)
 
 	fmt.Printf("Максимальное значение элемента: %d\nВремя поиска: %d ms\n", max, elapsed.Milliseconds())
 
 	fmt.Printf("Ищем максимальное значение в %d потоков\n", CHUNKS)
 	start = time.Now()
-	max, err = maxChunks(data)
-	if err != nil {
-		log.Fatal(err)
-	}
+	max = maxChunks(data)
 	elapsed = time.Since(start)
 
 	fmt.Printf("Максимальное значение элемента: %d\nВремя поиска: %d ms\n", max, elapsed.Milliseconds())
